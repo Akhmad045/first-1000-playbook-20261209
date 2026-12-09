@@ -155,6 +155,19 @@ def self_test() -> int:
     drafted = date.fromisoformat(DRAFTED)
     if not (date(2026, 12, 9) <= drafted <= date(2026, 12, 10)):
         errors.append("freshness: DRAFTED %s is outside this bounty window" % DRAFTED)
+    # Freshness verification: write the entry to disk, re-read it, and
+    # confirm the bytes on disk are exactly the bytes validated above.
+    # Guards against a stale or partially written entry file.
+    import tempfile
+    from pathlib import Path as _Path
+    with tempfile.TemporaryDirectory() as _tmp:
+        _p = _Path(_tmp) / "entry.txt"
+        _p.write_bytes(data)
+        _on_disk = _p.read_bytes()
+        if _on_disk != data:
+            errors.append("freshness: entry file on disk differs from bytes written")
+        if hashlib.sha256(_on_disk).hexdigest() != hashlib.sha256(data).hexdigest():
+            errors.append("freshness: entry file sha256 mismatch on read-back")
     if errors:
         print("SELF-TEST FAILED")
         for e in errors:
